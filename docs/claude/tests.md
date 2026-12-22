@@ -1,6 +1,6 @@
 # Tests — Regression Safety Net
 
-186 Tests in `tests/`, vollstaendiger Lauf in ~1.7s. Jeder Test bewacht eine konkrete Bruchstelle — meist einen der 9 Gotchas aus [CLAUDE.md](../../CLAUDE.md#wichtige-fallstricke-gotchas), eine Mehrfach-Registrierung, oder eine cross-thread Invariante.
+198 Tests in `tests/`, vollstaendiger Lauf in ~1.7s. Jeder Test bewacht eine konkrete Bruchstelle — meist einen der 9 Gotchas aus [CLAUDE.md](../../CLAUDE.md#wichtige-fallstricke-gotchas), eine Mehrfach-Registrierung, oder eine cross-thread Invariante.
 
 ## Tests ausfuehren
 
@@ -32,6 +32,7 @@ CI laeuft auf jedem Push und PR gegen `main` mit Python 3.11 (Pi-Version) und 3.
 | [tests/app/](../../tests/app/) | App, State-Machine, Event-Queue, Shutdown | 21 |
 | [tests/ui/](../../tests/ui/) | Screens, Screen-Manager, LCD-Helpers | 28 |
 | [tests/web/](../../tests/web/) | Flask-API, Auth, Captive Portal | 25 |
+| [tests/e2e/](../../tests/e2e/) | Komplette Spiele je Modus: Menue → DEFUSED und Menue → DETONATED | 12 |
 | [tests/spec/](../../tests/spec/) | PyInstaller-Spec Konsistenz | 2 |
 | [tests/test_version.py](../../tests/test_version.py) | Versions-String-Parsing (vorhanden seit langem) | 13 |
 
@@ -57,12 +58,12 @@ CI laeuft auf jedem Push und PR gegen `main` mit Python 3.11 (Pi-Version) und 3.
 
 | Aenderung | Mindestens diese Tests | Vor Commit auch |
 |-----------|------------------------|-----------------|
-| Spielmodus (`src/modes/*.py`) | `tests/modes/test_<mode>.py` + `test_mode_discovery.py` | volle Suite |
+| Spielmodus (`src/modes/*.py`) | `tests/modes/test_<mode>.py` + `tests/e2e/test_<mode>_e2e.py` + `test_mode_discovery.py` | volle Suite |
 | Neuer Sound (`config/default.yaml`) | `tests/hal/test_audio_mock.py` (faengt fehlende Mock-Eintrag) | -- |
 | HAL-Basisklasse (`src/hal/base.py`) | `tests/hal/test_base_contracts.py` (faengt fehlende Mock-Methode) | volle Suite |
 | Web-API (`src/web/server.py`) | `tests/web/*` | volle Suite |
 | Config-Schema (`config/default.yaml`) | `tests/utils/test_config.py` + `tests/web/test_config_api.py` | volle Suite |
-| State-Machine (`src/app.py`) | `tests/app/*` | volle Suite |
+| State-Machine (`src/app.py`) | `tests/app/*` + `tests/e2e/*` | volle Suite |
 | Screen (`src/ui/*.py`) | `tests/ui/*` (insbesondere `test_tournament_screen.py` bei Tournament-Logik) | volle Suite |
 | PyInstaller-Spec (`build/airsoft_prop.spec`) | `tests/spec/test_spec_consistency.py` | -- |
 
@@ -83,6 +84,7 @@ Definiert in [tests/conftest.py](../../tests/conftest.py), sichtbar in allen Tes
 | `tmp_project_root` | Temp-Verzeichnis mit `config/` + `custom/`, Config-Modul ist umgebogen | Config-Schreib/Lese-Tests die `custom/user.yaml` o.ae. anlegen |
 | `mock_config` | Frische `Config()` aus `tmp_project_root` | Reine Config-Reads |
 | `mock_app` | `App(mock=True)` mit allen HAL-Slots an Mocks gebunden, **ohne** `init()` (kein Daemon-Thread, kein Web-Server) | App-State-Tests, Event-Queue-Tests, UI-Tests die `app.config`/`app.usb_detector` brauchen |
+| `driver` | `MockDriver` im Hauptmenue: echte App, headless, mit Fake-Clock und `config/test.yaml` | Tests, die ein Spiel ueber mehrere Screens durchspielen |
 | `web_client` | Flask `test_client()` verdrahtet mit `mock_app`, `mock_app.modes` ist via `discover_modes()` befuellt | Alle Tests gegen die HTTP-API |
 
 ## Patterns
@@ -109,8 +111,24 @@ mock_app._process_events()
 assert mock_app.audio._volume == 0.42
 ```
 
+### Ganzes Spiel durchspielen
+Der `MockDriver` ([tests/support/mock_driver.py](../../tests/support/mock_driver.py)) speist Tasten ein, liest die vier LCD-Zeilen als Text und steuert die Zeit. Kein Fenster, kein Thread, keine echte Wartezeit:
+
+```python
+def test_defused(self, driver: MockDriver) -> None:
+    driver.select_mode(RandomCodeMode)
+    driver.press("enter")              # Setup mit Defaults starten
+    driver.plant_code_entry()          # TIMED-Modi: driver.plant_timed()
+    driver.type(driver.game_code())
+    assert_defused(driver)             # Ergebnis, Screen und LCD-Text
+```
+
+`advance(sekunden)` springt nur die Uhr vor, die App reagiert erst beim naechsten `step()`. Gemeinsame Schritte und Asserts liegen in [tests/e2e/helpers.py](../../tests/e2e/helpers.py). Der Detonations-Screen zeigt `EXPLODED!`, nicht `DETONATED`. Ein Fehler in einem Frame wird vom Treiber als `RuntimeError` gemeldet, obwohl die App ihn nur loggt.
+
 ### Zeit kontrollieren
-Fuer zeitabhaengige Logik (Tournament 5x-Backspace, Penalty-Flash) `time.time` im jeweiligen Modul monkeypatchen, nicht global:
+Main-Loop, Spiel-Screens und Modi lesen die Zeit ueber `app.clock` bzw. `context.clock` ([src/utils/clock.py](../../src/utils/clock.py)). In Tests eine `FakeClock` injizieren: `App(mock=True, clock=FakeClock())`. Menue-, Status-, Update- und Tournament-Screens sowie die HALs nutzen weiterhin das `time`-Modul.
+
+Dort, z.B. beim Tournament 5x-Backspace, `time.time` im jeweiligen Modul monkeypatchen, nicht global:
 
 ```python
 monkeypatch.setattr("src.ui.tournament_screen.time.time", lambda: 100.0)

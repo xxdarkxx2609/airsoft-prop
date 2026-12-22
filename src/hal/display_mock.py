@@ -86,6 +86,10 @@ class MockDisplay(DisplayBase):
                 break
             self._buffer[row][target_col] = char
 
+    def get_lines(self) -> list[str]:
+        """Return the buffer as four strings of 20 characters each."""
+        return ["".join(row) for row in self._buffer]
+
     def set_backlight(self, on: bool) -> None:
         """Toggle the simulated backlight state.
 

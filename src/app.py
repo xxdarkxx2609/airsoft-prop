@@ -12,7 +12,6 @@ import queue
 import signal
 import sys
 import threading
-import time
 from typing import TYPE_CHECKING, Any, Optional
 
 if TYPE_CHECKING:
@@ -30,6 +29,7 @@ from src.hal.base import (
 from src.modes.base_mode import BaseMode, GameContext, ModeResult
 from src.ui.lcd_helpers import register_custom_chars
 from src.ui.screen_manager import ScreenManager
+from src.utils.clock import Clock, RealClock
 from src.utils.config import Config
 from src.utils.logger import get_logger
 
@@ -38,11 +38,15 @@ logger = get_logger(__name__)
 # Target frame time for the main loop (~5 fps — sufficient for LCD UI).
 _LOOP_INTERVAL: float = 1.0 / 5.0
 
+# The main loop gives up after this many failed frames in a row.
+_MAX_CONSECUTIVE_ERRORS: int = 10
+
 
 class App:
     """Main application class — owns HAL, screens, and the event loop.
 
     Attributes:
+        clock: Time source for the main loop, screens and game modes.
         config: Application configuration.
         display: Display HAL instance.
         audio: Audio HAL instance.
@@ -56,13 +60,15 @@ class App:
         game_result: Result of the last game (set by armed screen).
     """
 
-    def __init__(self, mock: bool = False) -> None:
+    def __init__(self, mock: bool = False, clock: Clock = RealClock()) -> None:
         """Initialize the application.
 
         Args:
             mock: If True, force all HAL modules to their mock variants
                   regardless of hardware.yaml settings.
+            clock: Time source. Tests inject a fake one to control time.
         """
+        self.clock: Clock = clock
         self.config = Config()
         self._mock = mock
 
@@ -108,6 +114,7 @@ class App:
         self._web_server: object | None = None
 
         self._running = False
+        self._consecutive_errors: int = 0
 
     # ------------------------------------------------------------------
     # Initialization
@@ -523,7 +530,7 @@ class App:
                 "mode": mode_name,
                 "remaining_seconds": self.game_context.remaining_seconds,
                 "total_seconds": self.game_context.timer_seconds,
-                "snapshot_ts": time.time(),
+                "snapshot_ts": self.clock.time(),
             }
 
         snapshot = {
@@ -624,66 +631,75 @@ class App:
         signal.signal(signal.SIGINT, _signal_handler)
         logger.debug("Signal handlers registered (SIGTERM, SIGINT)")
 
-        _consecutive_errors = 0
-        _MAX_CONSECUTIVE_ERRORS = 10
+        self._consecutive_errors = 0
 
         try:
             while self._running:
-                loop_start = time.time()
-
-                try:
-                    # Process cross-thread events (e.g. from WebUI)
-                    self._process_events()
-
-                    # Poll input
-                    key = self.input.get_key()
-                    if key is not None:
-                        self.screen_manager.handle_input(key)
-
-                    # Update dashboard snapshot
-                    self._update_game_snapshot()
-
-                    # Render
-                    self.screen_manager.render(self.display)
-                    self.display.flush()
-
-                    _consecutive_errors = 0
-                except (KeyboardInterrupt, SystemExit):
-                    # Let the outer try and/or signal handlers deal with these.
-                    raise
-                except BaseException:
-                    # BaseException (not just Exception) so MemoryError and
-                    # any odd library BaseException subclass are also logged.
-                    _consecutive_errors += 1
-                    logger.exception(
-                        "Error in main loop (consecutive: %d/%d)",
-                        _consecutive_errors,
-                        _MAX_CONSECUTIVE_ERRORS,
-                    )
-                    # Force-flush so the trace is on disk even if the very
-                    # next iteration crashes the process at the C level.
-                    for handler in logger.root.handlers:
-                        try:
-                            handler.flush()
-                        except Exception:  # noqa: BLE001
-                            pass
-                    if _consecutive_errors >= _MAX_CONSECUTIVE_ERRORS:
-                        logger.critical(
-                            "Too many consecutive errors, shutting down",
-                        )
-                        break
-
-                # Frame rate limiting (outside try so loop never spins
-                # at full speed on repeated errors).
-                elapsed = time.time() - loop_start
-                sleep_time = _LOOP_INTERVAL - elapsed
-                if sleep_time > 0:
-                    time.sleep(sleep_time)
+                self.step()
 
         except KeyboardInterrupt:
             logger.info("Interrupted by user (KeyboardInterrupt)")
         finally:
             self.shutdown()
+
+    def step(self) -> None:
+        """Run one frame: events, input, snapshot, render, then sleep.
+
+        Frame errors are logged, not raised. After
+        ``_MAX_CONSECUTIVE_ERRORS`` failures in a row the main loop is
+        told to stop.
+        """
+        loop_start = self.clock.time()
+
+        try:
+            # Process cross-thread events (e.g. from WebUI)
+            self._process_events()
+
+            # Poll input
+            key = self.input.get_key()
+            if key is not None:
+                self.screen_manager.handle_input(key)
+
+            # Update dashboard snapshot
+            self._update_game_snapshot()
+
+            # Render
+            self.screen_manager.render(self.display)
+            self.display.flush()
+
+            self._consecutive_errors = 0
+        except (KeyboardInterrupt, SystemExit):
+            # Let run() and/or signal handlers deal with these.
+            raise
+        except BaseException:
+            # BaseException (not just Exception) so MemoryError and
+            # any odd library BaseException subclass are also logged.
+            self._consecutive_errors += 1
+            logger.exception(
+                "Error in main loop (consecutive: %d/%d)",
+                self._consecutive_errors,
+                _MAX_CONSECUTIVE_ERRORS,
+            )
+            # Force-flush so the trace is on disk even if the very
+            # next iteration crashes the process at the C level.
+            for handler in logger.root.handlers:
+                try:
+                    handler.flush()
+                except Exception:  # noqa: BLE001
+                    pass
+            if self._consecutive_errors >= _MAX_CONSECUTIVE_ERRORS:
+                logger.critical(
+                    "Too many consecutive errors, shutting down",
+                )
+                self._running = False
+                return
+
+        # Frame rate limiting (outside try so loop never spins
+        # at full speed on repeated errors).
+        elapsed = self.clock.time() - loop_start
+        sleep_time = _LOOP_INTERVAL - elapsed
+        if sleep_time > 0:
+            self.clock.sleep(sleep_time)
 
     def _log_startup_info(self) -> None:
         """Log system information for remote debugging."""
@@ -804,16 +820,16 @@ class App:
         """
         self._running = False
         logger.info("Shutting down application...")
-        _shutdown_start = time.time()
+        _shutdown_start = self.clock.time()
 
         # Shutdown order: web first (stop accepting connections),
         # then peripherals, then HAL
         try:
             if self.captive_portal:
                 logger.debug("Stopping captive portal...")
-                _cp_start = time.time()
+                _cp_start = self.clock.time()
                 self.captive_portal.shutdown()
-                _cp_elapsed = time.time() - _cp_start
+                _cp_elapsed = self.clock.time() - _cp_start
                 logger.debug(f"Captive portal shut down in {_cp_elapsed:.2f}s")
         except Exception:
             logger.exception("Error shutting down captive portal")
@@ -821,9 +837,9 @@ class App:
         try:
             if self._web_server:
                 logger.debug("Stopping web server...")
-                _ws_start = time.time()
+                _ws_start = self.clock.time()
                 self._web_server.stop()
-                _ws_elapsed = time.time() - _ws_start
+                _ws_elapsed = self.clock.time() - _ws_start
                 logger.debug(f"Web server shut down in {_ws_elapsed:.2f}s")
         except Exception:
             logger.exception("Error shutting down web server")
@@ -844,5 +860,5 @@ class App:
             except Exception:
                 logger.exception("Error shutting down %s", attr)
 
-        _shutdown_elapsed = time.time() - _shutdown_start
+        _shutdown_elapsed = self.clock.time() - _shutdown_start
         logger.info(f"Application shut down complete ({_shutdown_elapsed:.2f}s)")

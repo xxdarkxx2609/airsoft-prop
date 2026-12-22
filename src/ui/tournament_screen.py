@@ -236,6 +236,7 @@ class TournamentScreen(BaseScreen):
             timer_seconds=timer_seconds,
             remaining_seconds=timer_seconds,
             setup_values=setup_values,
+            clock=self.app.clock,
         )
 
         # Provide HAL access and config

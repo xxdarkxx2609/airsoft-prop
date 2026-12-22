@@ -1,0 +1,12 @@
+# Accelerated game parameters for the e2e tests (tests/e2e/).
+# Applied on top of default.yaml by tests/support/mock_driver.py.
+# Never loaded in production.
+game:
+  default_timer: 30
+  penalty_seconds: 10
+modes:
+  random_code:
+    default_digits: 4
+  usb_key_cracker:
+    default_digits: 4
+    crack_interval: 0.1

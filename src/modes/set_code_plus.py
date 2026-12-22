@@ -5,8 +5,6 @@ A correct digit stays (shown as *); a wrong digit is rejected and
 a time penalty is applied. The secret code is never revealed.
 """
 
-import time
-
 from src.modes.base_mode import (
     GameContext,
     ModeResult,
@@ -95,7 +93,7 @@ class SetCodePlusMode(SetCodeMode):
             else:
                 # Wrong digit — apply time penalty
                 context.remaining_seconds = max(0, context.remaining_seconds - penalty)
-                context.custom_data["penalty_flash_until"] = time.monotonic() + _FLASH_DURATION
+                context.custom_data["penalty_flash_until"] = context.clock.monotonic() + _FLASH_DURATION
                 context.custom_data["last_penalty"] = penalty
                 context.custom_data["penalty_triggered"] = True
                 logger.info(
@@ -112,7 +110,7 @@ class SetCodePlusMode(SetCodeMode):
 
     def _is_flashing(self, context: GameContext) -> bool:
         """Check if the penalty flash is currently active."""
-        return time.monotonic() < context.custom_data.get("penalty_flash_until", 0.0)
+        return context.clock.monotonic() < context.custom_data.get("penalty_flash_until", 0.0)
 
     def _penalty_text(self, context: GameContext) -> str:
         """Build the penalty flash text, e.g. 'WRONG! -10s'."""

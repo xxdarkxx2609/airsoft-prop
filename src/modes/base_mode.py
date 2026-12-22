@@ -9,6 +9,8 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Optional
 
+from src.utils.clock import Clock, RealClock
+
 
 class SetupOptionType(Enum):
     """Type of setup option for UI rendering."""
@@ -63,6 +65,7 @@ class GameContext:
         setup_values: Values from setup screen keyed by option key.
         wire_roles: Wire name to role mapping for cut-the-wire mode.
         custom_data: Arbitrary mode-specific runtime data.
+        clock: Time source to use instead of the ``time`` module.
     """
 
     timer_seconds: int
@@ -70,6 +73,7 @@ class GameContext:
     setup_values: dict[str, Any] = field(default_factory=dict)
     wire_roles: dict[str, str] = field(default_factory=dict)
     custom_data: dict[str, Any] = field(default_factory=dict)
+    clock: Clock = field(default_factory=RealClock)
 
 
 class ModeResult(Enum):

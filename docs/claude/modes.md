@@ -25,6 +25,8 @@ Drei Typen: INSTANT (kein Planting-Screen), CODE_ENTRY (Spieler gibt Code ein), 
 
 Die "+" Varianten (Random Code+, Set Code+) nutzen `context.custom_data["penalty_seconds"]` (gesetzt von `setup_screen.py` aus Config) und signalisieren Fehler ueber `context.custom_data["penalty_triggered"]` an `armed_screen.py`, das den Sound abspielt. So bleiben Modi vom Audio-HAL entkoppelt.
 
+Zeitabhaengige Logik in Modi liest die Uhr ueber `context.clock.monotonic()`, nicht ueber das `time`-Modul. So laeuft sie in Tests mit der Fake-Clock.
+
 ## Spielmodi-Spezifikationen
 
 ### Random Code (`src/modes/random_code.py`)
