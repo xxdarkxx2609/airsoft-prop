@@ -159,13 +159,13 @@ Boris Cherny (creator of Claude Code) keeps his team's file around 100 lines. Un
 - Build: `pyinstaller build/airsoft_prop.spec` (Windows standalone .exe)
 - Test (all): `python -m pytest tests/`
 - Test (single file): `python -m pytest tests/test_version.py`
-- Lint: `TODO` (no linter config found)
-- Typecheck: `TODO` (no mypy/pyright config found)
+- Lint: none configured
+- Typecheck: none configured
 - Run locally (mock mode): `python src/main.py` (HAL mocks activate automatically on non-Pi hardware per `config/hardware.yaml`)
 
 ### Layout
 - Source lives in: `src/` — `app.py` (App + state machine), `main.py` (entry point), `hal/` (hardware abstraction), `modes/` (game mode plugins), `ui/` (screens + screen manager), `utils/` (logger, helpers), `web/` (Flask server, captive portal, wifi)
-- Tests live in: `tests/` (minimal — currently only `test_version.py`)
+- Tests live in: `tests/` — pytest suite mirroring `src/`, plus `e2e/` (full games per mode) and `spec/` (PyInstaller spec); runs in CI on every PR. See `docs/claude/tests.md`
 - Config lives in: `config/default.yaml` (tracked), `config/hardware.yaml`, `custom/user.yaml` (gitignored, user overrides only)
 - Do not modify: `custom/` (user data, gitignored), `__pycache__/` dirs, generated `.exe` artifacts
 

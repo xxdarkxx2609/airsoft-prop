@@ -1,6 +1,6 @@
 # Tests — Regression Safety Net
 
-198 Tests in `tests/`, vollstaendiger Lauf in ~1.7s. Jeder Test bewacht eine konkrete Bruchstelle — meist einen der 9 Gotchas aus [CLAUDE.md](../../CLAUDE.md#wichtige-fallstricke-gotchas), eine Mehrfach-Registrierung, oder eine cross-thread Invariante.
+198 Tests in `tests/`, vollstaendiger Lauf in ~1.7s. Jeder Test bewacht eine konkrete Bruchstelle — meist einen der 10 Gotchas aus [CLAUDE.md](../../CLAUDE.md#wichtige-fallstricke-gotchas), eine Mehrfach-Registrierung, oder eine cross-thread Invariante.
 
 ## Tests ausfuehren
 
@@ -51,6 +51,7 @@ CI laeuft auf jedem Push und PR gegen `main` mit Python 3.11 (Pi-Version) und 3.
 | 7 | Kein subprocess/nmcli in `render()` | implizit ueber [tests/web/test_captive_portal.py](../../tests/web/test_captive_portal.py) (Cache-Test zaehlt subprocess-Aufrufe) |
 | 8 | `CaptivePortal._wifi_connected` Cache-Primer im `__init__` | [tests/web/test_captive_portal.py](../../tests/web/test_captive_portal.py) `TestWifiConnectionCachePriming` |
 | 9 | Graceful Shutdown (SIGTERM, < 5s) | [tests/app/test_shutdown.py](../../tests/app/test_shutdown.py) (HAL-Teardown isoliert pro Komponente) |
+| 10 | Service Restart mit Verifizierung (`restart_verified`) | [tests/web/test_service_restart.py](../../tests/web/test_service_restart.py) (nur Mock-Modus, der PID-Vergleich ist nicht abgedeckt) |
 
 ## Wann welche Tests laufen lassen
 
