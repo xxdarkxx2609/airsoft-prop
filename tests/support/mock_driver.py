@@ -1,4 +1,4 @@
-"""Headless driver that plays the real App through its public surface.
+"""Headless driver that plays the real App like a player would.
 
 Feeds key presses, reads the four LCD lines as text and controls time.
 No pygame window, no stdin reader thread, no real waiting::
@@ -20,6 +20,7 @@ from pathlib import Path
 from types import TracebackType
 from unittest import mock
 
+from src import modes as modes_module
 from src.app import App
 from src.hal.audio_mock import MockAudio
 from src.hal.battery_none import NoBattery
@@ -56,13 +57,18 @@ class MockDriver:
         (root / "custom").mkdir()
         shutil.copy(_REPO_CONFIG_DIR / "default.yaml", root / "config")
         shutil.copy(_REPO_CONFIG_DIR / "test.yaml", root / "custom" / "user.yaml")
-        self._config_paths = mock.patch.multiple(
-            config_module,
-            _PROJECT_ROOT=root,
-            _CONFIG_DIR=root / "config",
-            _CUSTOM_DIR=root / "custom",
-        )
-        self._config_paths.start()
+        self._path_patches = [
+            mock.patch.multiple(
+                config_module,
+                _PROJECT_ROOT=root,
+                _CONFIG_DIR=root / "config",
+                _CUSTOM_DIR=root / "custom",
+            ),
+            # Keeps the developer's custom/modes/ out of mode discovery.
+            mock.patch.object(modes_module, "get_project_root", lambda: root),
+        ]
+        for patch in self._path_patches:
+            patch.start()
         try:
             self._start_app()
         except BaseException:
@@ -76,7 +82,7 @@ class MockDriver:
         exc: BaseException | None,
         tb: TracebackType | None,
     ) -> None:
-        """Shut the App down and restore the config paths."""
+        """Shut the App down and restore the project paths."""
         try:
             self._app.shutdown()
         finally:
@@ -108,7 +114,8 @@ class MockDriver:
         self.press("enter")
 
     def _cleanup(self) -> None:
-        self._config_paths.stop()
+        for patch in self._path_patches:
+            patch.stop()
         self._tmp.cleanup()
 
     # -- actions --------------------------------------------------------------

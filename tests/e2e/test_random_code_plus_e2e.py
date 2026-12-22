@@ -1,27 +1,25 @@
 """Full Random Code+ games, from the main menu to the result screen."""
 
-from src.modes.base_mode import ModeResult
 from src.modes.random_code_plus import RandomCodePlusMode
+from tests.e2e.helpers import assert_armed, assert_defused, assert_detonated
 from tests.support.mock_driver import MockDriver
 
 
 class TestRandomCodePlusGame:
-    """Every digit is checked on entry; mistakes cost time."""
+    """Guards the penalty path: a detonation by input instead of by the timer."""
 
     def _arm(self, driver: MockDriver) -> None:
         driver.select_mode(RandomCodePlusMode)
         driver.press("enter")
         driver.plant_code_entry()
-        assert driver.state() == "armed", driver.lines()
+        assert_armed(driver)
 
     def test_defused(self, driver: MockDriver) -> None:
         self._arm(driver)
 
         driver.type(driver.game_code())
 
-        assert driver.wait_for_result() == ModeResult.DEFUSED
-        assert driver.state() == "result"
-        assert "DEFUSED" in driver.lines()[1]
+        assert_defused(driver)
 
     def test_detonated(self, driver: MockDriver) -> None:
         self._arm(driver)
@@ -31,6 +29,4 @@ class TestRandomCodePlusGame:
         driver.type(wrong_digit * 3)
 
         # Well before the 30s timer: the penalties must be the trigger.
-        assert driver.wait_for_result(timeout_sim=5) == ModeResult.DETONATED
-        assert driver.state() == "result"
-        assert "EXPLODED" in driver.lines()[1]
+        assert_detonated(driver, timeout_sim=5)

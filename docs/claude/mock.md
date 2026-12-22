@@ -11,7 +11,7 @@ Startet die Anwendung auf jedem Desktop ohne Raspberry Pi Hardware.
 ## Mock-Implementierungen
 
 ### Display (`MockDisplay` -- `src/hal/display_mock.py`)
-Rendert einen 20x4 ASCII-Rahmen im Terminal via ANSI Escape Codes (in-place, kein Scrollen). `write_line()` schreibt nur in den Buffer, `flush()` rendert einmal pro Frame. Nutzt Snapshot-Vergleich -- nur bei Aenderungen wird neu gezeichnet.
+Rendert einen 20x4 ASCII-Rahmen im Terminal via ANSI Escape Codes (in-place, kein Scrollen). `write_line()` schreibt nur in den Buffer, `flush()` rendert einmal pro Frame. Nutzt Snapshot-Vergleich -- nur bei Aenderungen wird neu gezeichnet. `get_lines()` liefert die vier Zeilen als Text; der `MockDriver` fuer Tests baut darauf auf (siehe [tests.md](tests.md)).
 
 ### Audio (`MockAudio` -- `src/hal/audio_mock.py`)
 Spielt WAV-Dateien ueber `pygame-ce` ab. Fehlende Dateien oder fehlendes pygame fuehren zu einem stillen Fallback, kein Crash. **Wichtig:** Es muss `pygame-ce` verwendet werden, NICHT das alte `pygame` (funktioniert nicht mit Python 3.13+ wegen entferntem `distutils`).

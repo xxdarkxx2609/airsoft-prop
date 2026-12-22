@@ -5,9 +5,12 @@ small and side-effect-free — anything that touches global state must
 clean up via ``monkeypatch`` or a yield-fixture.
 """
 
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+
+from tests.support.mock_driver import MockDriver
 
 
 @pytest.fixture
@@ -105,9 +108,7 @@ def mock_app(tmp_project_root):
 
 
 @pytest.fixture
-def driver():
+def driver() -> Iterator[MockDriver]:
     """A :class:`MockDriver` sitting in the main menu, shut down after the test."""
-    from tests.support.mock_driver import MockDriver
-
     with MockDriver() as mock_driver:
         yield mock_driver

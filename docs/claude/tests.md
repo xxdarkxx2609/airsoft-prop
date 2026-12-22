@@ -120,11 +120,10 @@ def test_defused(self, driver: MockDriver) -> None:
     driver.press("enter")              # Setup mit Defaults starten
     driver.plant_code_entry()          # TIMED-Modi: driver.plant_timed()
     driver.type(driver.game_code())
-    assert driver.wait_for_result() == ModeResult.DEFUSED
-    assert "DEFUSED" in driver.lines()[1]
+    assert_defused(driver)             # Ergebnis, Screen und LCD-Text
 ```
 
-`advance(sekunden)` springt nur die Uhr vor, die App reagiert erst beim naechsten `step()`. Der Detonations-Screen zeigt `EXPLODED!`, nicht `DETONATED`. Ein Fehler in einem Frame wird vom Treiber als `RuntimeError` gemeldet, obwohl die App ihn nur loggt.
+`advance(sekunden)` springt nur die Uhr vor, die App reagiert erst beim naechsten `step()`. Gemeinsame Schritte und Asserts liegen in [tests/e2e/helpers.py](../../tests/e2e/helpers.py). Der Detonations-Screen zeigt `EXPLODED!`, nicht `DETONATED`. Ein Fehler in einem Frame wird vom Treiber als `RuntimeError` gemeldet, obwohl die App ihn nur loggt.
 
 ### Zeit kontrollieren
 Main-Loop, Spiel-Screens und Modi lesen die Zeit ueber `app.clock` bzw. `context.clock` ([src/utils/clock.py](../../src/utils/clock.py)). In Tests eine `FakeClock` injizieren: `App(mock=True, clock=FakeClock())`. Menue-, Status-, Update- und Tournament-Screens sowie die HALs nutzen weiterhin das `time`-Modul.

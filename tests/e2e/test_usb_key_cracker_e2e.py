@@ -1,18 +1,18 @@
 """Full USB Key Cracker games, from the main menu to the result screen."""
 
-from src.modes.base_mode import ModeResult
 from src.modes.usb_key_cracker import UsbKeyCrackerMode
+from tests.e2e.helpers import assert_armed, assert_defused, assert_detonated
 from tests.support.mock_driver import MockDriver
 
 
 class TestUsbKeyCrackerGame:
-    """Cracking runs on ticks and elapsed time, not on key presses."""
+    """Guards timed planting and cracking, which progress by clock, not by keys."""
 
     def _arm(self, driver: MockDriver) -> None:
         driver.select_mode(UsbKeyCrackerMode)
         driver.press("enter")
         driver.plant_timed()
-        assert driver.state() == "armed", driver.lines()
+        assert_armed(driver)
 
     def test_defused(self, driver: MockDriver) -> None:
         self._arm(driver)
@@ -20,15 +20,11 @@ class TestUsbKeyCrackerGame:
         driver.usb.set_valid_defuse_token("e2e-token")
         driver.usb.toggle()
 
-        assert driver.wait_for_result() == ModeResult.DEFUSED
-        assert driver.state() == "result"
-        assert "DEFUSED" in driver.lines()[1]
+        assert_defused(driver)
 
     def test_detonated(self, driver: MockDriver) -> None:
         self._arm(driver)
 
         driver.advance(31.0)
 
-        assert driver.wait_for_result() == ModeResult.DETONATED
-        assert driver.state() == "result"
-        assert "EXPLODED" in driver.lines()[1]
+        assert_detonated(driver)
