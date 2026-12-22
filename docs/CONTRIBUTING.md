@@ -348,7 +348,8 @@ airsoft-prop/
 │   ├── airsoft_prop.spec        # PyInstaller build spec
 │   └── hook-runtime-mock.py     # Runtime hook (forces --mock on Windows builds)
 ├── .github/workflows/
-│   └── build-release.yml        # Automated Windows release build
+│   ├── build-release.yml        # Automated Windows release build
+│   └── tests.yml                # pytest on every push and PR to main
 ├── config/
 │   ├── default.yaml             # Shipped defaults (game & logging settings)
 │   ├── hardware.yaml            # HAL & pin configuration (shipped defaults)
@@ -372,8 +373,7 @@ airsoft-prop/
 │   └── web/                     # Flask web interface
 ├── systemd/
 │   └── airsoft-prop.service     # Systemd unit file
-└── tests/
-    └── test_version.py
+└── tests/                       # pytest suite, mirrors src/ (see docs/claude/tests.md)
 ```
 
 ---
