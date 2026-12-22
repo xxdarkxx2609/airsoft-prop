@@ -102,3 +102,12 @@ def mock_app(tmp_project_root):
     app.usb_detector = MockUsbDetector()
     app.led = MockLed()
     return app
+
+
+@pytest.fixture
+def driver():
+    """A :class:`MockDriver` sitting in the main menu, shut down after the test."""
+    from tests.support.mock_driver import MockDriver
+
+    with MockDriver() as mock_driver:
+        yield mock_driver

@@ -7,7 +7,6 @@ Supports RANGE options (left/right/+/- to adjust) and CODE_INPUT options
 
 from __future__ import annotations
 
-import time
 from typing import TYPE_CHECKING, Optional
 
 from src.hal.base import DisplayBase
@@ -139,7 +138,7 @@ class SetupScreen(BaseScreen):
             return
 
         # Show error message for a short duration, then clear it
-        if self._error_message and time.time() - self._error_time < self._ERROR_DISPLAY_DURATION:
+        if self._error_message and self.app.clock.time() - self._error_time < self._ERROR_DISPLAY_DURATION:
             display.write_line(1, center_text(""))
             display.write_line(2, center_text(self._error_message))
             display.write_line(3, pad_text(""))
@@ -368,7 +367,7 @@ class SetupScreen(BaseScreen):
             message: Error text to show (max 20 chars for LCD).
         """
         self._error_message = message
-        self._error_time = time.time()
+        self._error_time = self.app.clock.time()
 
     def _start_game(self) -> None:
         """Build the game context from setup options and start the game.
@@ -404,6 +403,7 @@ class SetupScreen(BaseScreen):
             timer_seconds=timer_seconds,
             remaining_seconds=timer_seconds,
             setup_values=setup_values,
+            clock=self.app.clock,
         )
 
         # Provide HAL access and config to modes

@@ -7,7 +7,6 @@ main menu.
 
 from __future__ import annotations
 
-import time
 from typing import TYPE_CHECKING
 
 from src.hal.base import DisplayBase
@@ -38,7 +37,7 @@ class ResultScreen(BaseScreen):
     def on_enter(self) -> None:
         """Play the appropriate result sound."""
         self.app.input.flush()
-        self._enter_time = time.time()
+        self._enter_time = self.app.clock.time()
         self._siren_played = False
         result = self.app.game_result
 
@@ -91,7 +90,7 @@ class ResultScreen(BaseScreen):
         Args:
             display: The display HAL instance.
         """
-        elapsed = time.time() - self._enter_time
+        elapsed = self.app.clock.time() - self._enter_time
         frame = "*" * 20
 
         # Start siren loop after explosion sound (~2s), plays until

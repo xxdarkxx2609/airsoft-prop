@@ -6,7 +6,6 @@ then automatically transitions to the main menu screen.
 
 from __future__ import annotations
 
-import time
 from typing import TYPE_CHECKING
 
 from src.hal.base import DisplayBase
@@ -41,7 +40,7 @@ class BootScreen(BaseScreen):
 
     def on_enter(self) -> None:
         """Record the time the boot screen was entered."""
-        self._start_time = time.time()
+        self._start_time = self.app.clock.time()
         self._transitioned = False
         logger.info("Boot screen entered")
 
@@ -67,7 +66,7 @@ class BootScreen(BaseScreen):
         display.write_line(3, center_text("Booting..."))
 
         # Check whether the boot duration has elapsed.
-        elapsed = time.time() - self._start_time
+        elapsed = self.app.clock.time() - self._start_time
         if elapsed >= _BOOT_DURATION and not self._transitioned:
             self._transition_to_menu()
 

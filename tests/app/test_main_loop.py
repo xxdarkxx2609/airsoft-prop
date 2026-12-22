@@ -1,9 +1,8 @@
 """Tests for the main loop's error tolerance — Gotcha #6.
 
 The loop survives individual frame errors but bails out after 10
-consecutive failures. Verifying this requires actually running
-``App.run()`` because the ``_consecutive_errors`` counter is a local
-variable inside the loop, not an attribute on App.
+consecutive failures. ``App.step()`` counts the errors, but only
+``App.run()`` shows that the loop really ends.
 
 We run the loop in a background thread with:
 - ``signal.signal`` patched (the real call raises from non-main threads),

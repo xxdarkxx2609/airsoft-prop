@@ -10,7 +10,6 @@ INSTANT planting skips this screen entirely.
 from __future__ import annotations
 
 import random
-import time
 from typing import TYPE_CHECKING
 
 from src.hal.base import DisplayBase
@@ -49,6 +48,11 @@ class PlantingScreen(BaseScreen):
         self._hold_active: bool = False
         self._last_enter_time: float = 0.0
         self._elapsed_held: float = 0.0
+
+    @property
+    def activation_code(self) -> str:
+        """The code the player must type to plant (CODE_ENTRY only)."""
+        return self._code
 
     # -- lifecycle ------------------------------------------------------------
 
@@ -163,7 +167,7 @@ class PlantingScreen(BaseScreen):
             Line 3: Hold ENTER  Xs
         """
         duration = self._config.duration
-        now = time.monotonic()
+        now = self.app.clock.monotonic()
 
         if self._hold_active:
             # Check for key release
@@ -244,7 +248,7 @@ class PlantingScreen(BaseScreen):
         absence of Enter events (detected in render) cancels planting.
         """
         if key == "enter":
-            now = time.monotonic()
+            now = self.app.clock.monotonic()
             self._last_enter_time = now
 
             if not self._hold_active:

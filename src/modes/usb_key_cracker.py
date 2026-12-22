@@ -8,7 +8,6 @@ progress is lost.
 """
 
 import random
-import time
 
 from src.modes.base_mode import (
     BaseMode,
@@ -167,7 +166,7 @@ class UsbKeyCrackerMode(BaseMode):
         order = list(range(digits))
         random.shuffle(order)
 
-        now = time.monotonic()
+        now = context.clock.monotonic()
         context.custom_data["cracking_active"] = True
         context.custom_data["cracking_start"] = now
         context.custom_data["cracked_indices"] = []
@@ -181,7 +180,7 @@ class UsbKeyCrackerMode(BaseMode):
         Returns:
             DEFUSED when all digits are cracked.
         """
-        now = time.monotonic()
+        now = context.clock.monotonic()
         last = context.custom_data["last_crack_time"]
         cracked = context.custom_data["cracked_indices"]
         order = context.custom_data["crack_order"]

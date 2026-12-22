@@ -6,7 +6,6 @@ delegates rendering and input handling to the active game mode.
 
 from __future__ import annotations
 
-import time
 from typing import TYPE_CHECKING
 
 from src.hal.base import DisplayBase
@@ -53,7 +52,7 @@ class ArmedScreen(BaseScreen):
     def on_enter(self) -> None:
         """Start the armed phase: play the planted sound and init timers."""
         self.app.input.flush()
-        now = time.monotonic()
+        now = self.app.clock.monotonic()
         self.last_tick_time = now
         self.last_beep_time = now
         self.blink_state = True
@@ -90,7 +89,7 @@ class ArmedScreen(BaseScreen):
             logger.error("Armed screen rendered without context or mode")
             return
 
-        now = time.monotonic()
+        now = self.app.clock.monotonic()
 
         # --- 1-second countdown tick ---
         elapsed_since_tick = now - self.last_tick_time
